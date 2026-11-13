@@ -6,7 +6,7 @@ skinparam dpi 200
 skinparam classAttributeIconSize 0
 skinparam shadowing false
 skinparam linetype ortho
-skinparam nodesep 30
+skinparam nodesep 34
 skinparam ranksep 80
 hide circle
 hide empty members
@@ -17,7 +17,10 @@ class "收支记录\nTransaction" as Transaction {
   - ledgerId: LedgerId
   - recorderId: UserId
   - payerId: UserId
+  - categoryId: CategoryId
+  - direction: Direction
   - amount: Money
+  - occurredAt: DateTime
   - status: TransactionStatus
   - idempotencyKey: string
   - version: int
@@ -26,18 +29,22 @@ class "收支记录\nTransaction" as Transaction {
   + 撤回()
 }
 class "历史版本\nTransactionVersion" as TransactionVersion {
+  - versionId: VersionId
   - versionNo: int
   - snapshot: JSON
   - changedBy: UserId
   - reason: string
 }
 class "分摊明细\nSplit" as Split {
+  - splitId: SplitId
   - memberId: MemberId
   - shareCents: long
   - ratio: decimal
 }
 class "审核记录\nReviewRecord" as ReviewRecord {
+  - reviewId: ReviewId
   - targetType: TargetType
+  - targetId: string
   - reviewerId: UserId
   - action: ReviewAction
   - reason: string
@@ -45,24 +52,52 @@ class "审核记录\nReviewRecord" as ReviewRecord {
 }
 class "退款\nRefund" as Refund {
   - refundId: RefundId
+  - ledgerId: LedgerId
   - originalTransactionId: TransactionId
   - payerId: UserId
+  - recorderId: UserId
   - amount: Money
   - receivedAt: Date
   - status: RefundStatus
+  - idempotencyKey: string
+  - version: int
 }
 class "退款分配\nRefundAllocation" as RefundAllocation {
+  - allocationId: AllocationId
   - memberId: MemberId
   - amount: Money
   - refundableBefore: Money
 }
 class "更正与作废申请\nCorrectionRequest" as CorrectionRequest {
   - requestId: RequestId
+  - ledgerId: LedgerId
   - targetType: TargetType
   - targetId: string
   - applicantId: UserId
   - type: CorrectionType
   - status: RequestStatus
+  - reviewerId: UserId
+}
+class "类别\nCategory" as Category {
+  - categoryId: CategoryId
+  - ledgerId: LedgerId
+  - name: string
+  - direction: Direction
+  - archived: boolean
+}
+class "附件\nAttachment" as Attachment {
+  - attachmentId: AttachmentId
+  - ownerType: string
+  - ownerId: string
+  - objectKey: string
+  - mimeType: string
+  - size: long
+}
+class "成员退款余额\nMemberRefundBalance" as MemberRefundBalance <<读模型>> {
+  - memberId: MemberId
+  - currentShare: Money
+  - refundedTotal: Money
+  - refundable: Money
 }
 class "金额\nMoney" as Money <<值对象>> {
   - cents: long
@@ -84,12 +119,22 @@ Transaction *-down- "0..*" ReviewRecord
 Transaction "1" -right- "0..*" Refund : 原支出
 Refund *-down- "1..*" RefundAllocation
 Transaction -down- "0..*" CorrectionRequest : 申请更正
+Transaction "0..*" -left- "1" Category : 分类
+Transaction "1" -left- "0..*" Attachment : 票据
 
 Split -[hidden]right- ReviewRecord
+Category -[hidden]down- Attachment
+CorrectionRequest -[hidden]down- MemberRefundBalance
 Money -[hidden]down- TxStatus
 
 note bottom of CorrectionRequest
-  targetType 为 TRANSACTION 或 REFUND，二选一
+  targetType 为 TRANSACTION 或 REFUND，二选一；
+  ReviewRecord 也适用于 Refund 的审核
+end note
+
+note bottom of MemberRefundBalance
+  按当前有效份额、累计生效退款计算，
+  不单独持久化
 end note
 
 @enduml

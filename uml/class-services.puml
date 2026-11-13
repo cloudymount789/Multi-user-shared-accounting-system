@@ -1,0 +1,87 @@
+@startuml class-services
+title 图 5  领域服务、事件、端口与仓储接口
+
+skinparam defaultFontName "Microsoft YaHei"
+skinparam dpi 200
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 50
+skinparam ranksep 45
+hide circle
+hide empty members
+top to bottom direction
+
+class "权限策略\nPermissionPolicy" as PermissionPolicy <<服务>> {
+  - 角色操作规则表
+  + 判定(成员, 操作): boolean
+}
+class "分摊计算器\nSplitCalculator" as SplitCalculator <<服务>> {
+  - 成员固定顺序
+  + 均分(金额, 参与者): List
+  + 按比例分配(退款额, 余额): List
+}
+class "交易状态机\nTransactionStateMachine" as TransactionStateMachine <<服务>> {
+  - 状态转换表
+  + 允许(当前状态, 动作): boolean
+}
+class "结算计算器\nSettlementCalculator" as SettlementCalculator <<服务>> {
+  + 净额(有效记录): List
+  + 差额(原方案, 新调整): List
+}
+class "预算判定\nBudgetEvaluator" as BudgetEvaluator <<服务>> {
+  - 阈值规则
+  + 判定跨越(已用, 额度): void
+}
+
+class "领域事件\nDomainEvent" as DomainEvent <<值对象>> {
+  - eventId: EventId
+  - type: string
+  - occurredAt: DateTime
+  - payload: JSON
+}
+interface "成员读取端口\nMembershipReader" as MembershipReader {
+  + 读取成员(userId, ledgerId): LedgerMember
+}
+interface "退出检查端口\nExitCheckPort" as ExitCheckPort {
+  + 检查(memberId): ExitCheckResult
+}
+interface "附件存储端口\nAttachmentStoragePort" as AttachmentStoragePort {
+  + 保存(文件): string
+}
+class "退出检查结果\nExitCheckResult" as ExitCheckResult <<值对象>> {
+  - passed: boolean
+  - blockers: List
+}
+
+interface "账本仓储\nLedgerRepository" as LedgerRepository
+interface "交易仓储\nTransactionRepository" as TransactionRepository
+interface "退款仓储\nRefundRepository" as RefundRepository
+interface "更正仓储\nCorrectionRequestRepository" as CorrectionRequestRepository
+interface "结算仓储\nSettlementRepository" as SettlementRepository
+interface "预算仓储\nBudgetRepository" as BudgetRepository
+interface "日志仓储\nOperationLogRepository" as OperationLogRepository
+interface "幂等仓储\nIdempotencyRepository" as IdempotencyRepository
+
+PermissionPolicy -[hidden]down- SplitCalculator
+SplitCalculator -[hidden]down- TransactionStateMachine
+TransactionStateMachine -[hidden]down- SettlementCalculator
+SettlementCalculator -[hidden]down- BudgetEvaluator
+
+DomainEvent -[hidden]down- MembershipReader
+MembershipReader -[hidden]down- ExitCheckPort
+ExitCheckPort -[hidden]down- AttachmentStoragePort
+AttachmentStoragePort -[hidden]down- ExitCheckResult
+
+LedgerRepository -[hidden]down- TransactionRepository
+TransactionRepository -[hidden]down- RefundRepository
+RefundRepository -[hidden]down- CorrectionRequestRepository
+CorrectionRequestRepository -[hidden]down- SettlementRepository
+SettlementRepository -[hidden]down- BudgetRepository
+BudgetRepository -[hidden]down- OperationLogRepository
+OperationLogRepository -[hidden]down- IdempotencyRepository
+
+PermissionPolicy -[hidden]right- DomainEvent
+DomainEvent -[hidden]right- LedgerRepository
+
+@enduml

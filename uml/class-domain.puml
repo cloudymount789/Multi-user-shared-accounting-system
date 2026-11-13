@@ -1,5 +1,5 @@
 @startuml class-domain
-title 图 1  领域模型总览：六个聚合根与读模型
+title 图 1  领域模型总览：聚合根、成员关系与读模型
 
 skinparam defaultFontName "Microsoft YaHei"
 skinparam dpi 200
@@ -7,7 +7,7 @@ skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam linetype ortho
-skinparam nodesep 30
+skinparam nodesep 60
 skinparam ranksep 70
 hide circle
 hide empty members
@@ -17,6 +17,11 @@ package "身份与账本" as P1 {
   class "用户\nUser" as User {
     - userId: UserId
     - status: UserStatus
+  }
+  class "成员关系\nLedgerMember" as LedgerMember {
+    - memberId: MemberId
+    - role: Role
+    - status: MemberStatus
   }
   class "账本\nLedger" as Ledger {
     - ledgerId: LedgerId
@@ -57,15 +62,60 @@ package "结算与预算" as P3 {
 }
 
 package "读模型与支撑\n（只读查询，不持有聚合引用）" as P4 {
-  class "查询条件\nQueryCondition" as QueryCondition
-  class "消费汇总\nConsumptionSummary" as ConsumptionSummary
-  class "成员统计\nMemberStatistics" as MemberStatistics
-  class "导出任务\nExportTask" as ExportTask
-  class "操作日志\nOperationLog" as OperationLog
-  class "幂等记录\nIdempotencyRecord" as IdempotencyRecord
+  class "查询条件\nQueryCondition" as QueryCondition {
+    - categoryIds: List
+    - memberIds: List
+    - dateFrom: Date
+    - dateTo: Date
+    - amountMin: Money
+    - amountMax: Money
+    - direction: Direction
+  }
+  class "消费汇总\nConsumptionSummary" as ConsumptionSummary {
+    - periodStart: Date
+    - periodEnd: Date
+    - grossConsumption: Money
+    - refundAmount: Money
+    - netConsumption: Money
+    - byCategory: Map
+  }
+  class "成员统计\nMemberStatistics" as MemberStatistics {
+    - memberId: MemberId
+    - paid: Money
+    - share: Money
+    - refunded: Money
+    - confirmedRepayment: Money
+    - receivable: Money
+    - payable: Money
+  }
+  class "导出任务\nExportTask" as ExportTask {
+    - exportId: ExportId
+    - requesterId: UserId
+    - format: string
+    - status: ExportStatus
+    - fileKey: string
+    - createdAt: DateTime
+  }
+  class "操作日志\nOperationLog" as OperationLog {
+    - logId: LogId
+    - actorId: UserId
+    - action: string
+    - targetType: string
+    - targetId: string
+    - result: string
+    - at: DateTime
+  }
+  class "幂等记录\nIdempotencyRecord" as IdempotencyRecord {
+    - scope: string
+    - requestKey: string
+    - requestHash: string
+    - resultRef: string
+    - expiresAt: DateTime
+  }
 }
 
-User "1" -down- "0..*" Ledger : 参与
+User "1" -right- "0..*" LedgerMember : 拥有
+Ledger "1" -left- "1..*" LedgerMember : 包含
 Ledger "1" -down- "0..*" Transaction : 记录
 Ledger "1" -down- "0..*" Settlement : 结算
 Ledger "1" -down- "0..*" Budget : 预算

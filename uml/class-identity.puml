@@ -1,0 +1,68 @@
+@startuml class-identity
+title 图 4  身份与账本成员
+
+skinparam defaultFontName "Microsoft YaHei"
+skinparam dpi 200
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 70
+hide circle
+hide empty members
+top to bottom direction
+
+package "身份与账本成员（M1、M2）" as P_ID {
+  class "用户\nUser" as User {
+    - userId: UserId
+    - phone: string
+    - status: UserStatus
+  }
+  class "会话\nSession" as Session {
+    - sessionId: SessionId
+    - issuedAt: DateTime
+    - expiresAt: DateTime
+    - revokedAt: DateTime
+  }
+  class "账本\nLedger" as Ledger {
+    - ledgerId: LedgerId
+    - ownerId: UserId
+    - type: LedgerType
+    - status: LedgerStatus
+  }
+  class "成员关系\nLedgerMember" as LedgerMember {
+    - memberId: MemberId
+    - role: Role
+    - status: MemberStatus
+    - joinedAt: DateTime
+    - exitedAt: DateTime
+  }
+  class "邀请\nInvitation" as Invitation {
+    - invitationId: InvitationId
+    - inviterId: UserId
+    - inviteeId: UserId
+    - channel: string
+    - token: string
+    - expiresAt: DateTime
+    - status: InvitationStatus
+  }
+  class "账主转让\nOwnershipTransfer" as OwnershipTransfer {
+    - transferId: TransferId
+    - fromUserId: UserId
+    - toUserId: UserId
+    - status: TransferStatus
+    - acceptedAt: DateTime
+  }
+}
+
+User "1" -down- "0..*" Session : 登录
+User "1" -right- "0..*" LedgerMember : 拥有
+Ledger "1" -left- "1..*" LedgerMember : 包含
+Ledger "1" -down- "0..*" Invitation : 发出
+Ledger "1" -down- "0..*" OwnershipTransfer : 转让
+
+Session -[hidden]right- Invitation
+Invitation -[hidden]right- OwnershipTransfer
+
+@enduml
