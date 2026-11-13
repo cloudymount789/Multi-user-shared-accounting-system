@@ -1,0 +1,95 @@
+@startuml class-transaction
+title 图 2  交易域类图：记账、审核与退款
+
+skinparam defaultFontName "Microsoft YaHei"
+skinparam dpi 200
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 80
+hide circle
+hide empty members
+top to bottom direction
+
+class "收支记录\nTransaction" as Transaction {
+  - transactionId: TransactionId
+  - ledgerId: LedgerId
+  - recorderId: UserId
+  - payerId: UserId
+  - amount: Money
+  - status: TransactionStatus
+  - idempotencyKey: string
+  - version: int
+  + 提交()
+  + 审核(通过或驳回)
+  + 撤回()
+}
+class "历史版本\nTransactionVersion" as TransactionVersion {
+  - versionNo: int
+  - snapshot: JSON
+  - changedBy: UserId
+  - reason: string
+}
+class "分摊明细\nSplit" as Split {
+  - memberId: MemberId
+  - shareCents: long
+  - ratio: decimal
+}
+class "审核记录\nReviewRecord" as ReviewRecord {
+  - targetType: TargetType
+  - reviewerId: UserId
+  - action: ReviewAction
+  - reason: string
+  - at: DateTime
+}
+class "退款\nRefund" as Refund {
+  - refundId: RefundId
+  - originalTransactionId: TransactionId
+  - payerId: UserId
+  - amount: Money
+  - receivedAt: Date
+  - status: RefundStatus
+}
+class "退款分配\nRefundAllocation" as RefundAllocation {
+  - memberId: MemberId
+  - amount: Money
+  - refundableBefore: Money
+}
+class "更正与作废申请\nCorrectionRequest" as CorrectionRequest {
+  - requestId: RequestId
+  - targetType: TargetType
+  - targetId: string
+  - applicantId: UserId
+  - type: CorrectionType
+  - status: RequestStatus
+}
+class "金额\nMoney" as Money <<值对象>> {
+  - cents: long
+  - currency: string
+  + 加(其他): Money
+  + 减(其他): Money
+}
+enum "收支状态\nTransactionStatus" as TxStatus {
+  PENDING_REVIEW
+  EFFECTIVE
+  REJECTED
+  WITHDRAWN
+  VOIDED
+}
+
+Transaction *-up- "0..*" TransactionVersion
+Transaction *-down- "1..*" Split
+Transaction *-down- "0..*" ReviewRecord
+Transaction "1" -right- "0..*" Refund : 原支出
+Refund *-down- "1..*" RefundAllocation
+Transaction -down- "0..*" CorrectionRequest : 申请更正
+
+Split -[hidden]right- ReviewRecord
+Money -[hidden]down- TxStatus
+
+note bottom of CorrectionRequest
+  targetType 为 TRANSACTION 或 REFUND，二选一
+end note
+
+@enduml

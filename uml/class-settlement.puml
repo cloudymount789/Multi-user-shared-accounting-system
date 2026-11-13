@@ -1,0 +1,113 @@
+@startuml class-settlement
+title 图 3  结算与预算类图：方案、还款与预算周期
+
+skinparam defaultFontName "Microsoft YaHei"
+skinparam dpi 200
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 80
+hide circle
+hide empty members
+top to bottom direction
+
+package "结算聚合（聚合根：Settlement）" as P_SET {
+  class "结算方案\nSettlement" as Settlement {
+    - settlementId: SettlementId
+    - ledgerId: LedgerId
+    - status: SettlementStatus
+    - createdBy: UserId
+    - lockedAt: DateTime
+    - version: int
+    + 生成方案()
+    + 确认锁定()
+    + 取消()
+    + 归档()
+  }
+  class "转账建议\nSettlementItem" as SettlementItem {
+    - fromMemberId: MemberId
+    - toMemberId: MemberId
+    - amount: Money
+    - basis: JSON
+  }
+  class "还款登记\nRepayment" as Repayment {
+    - itemId: ItemId
+    - payerId: MemberId
+    - payeeId: MemberId
+    - amount: Money
+    - status: RepaymentStatus
+    - registeredAt: DateTime
+    - confirmedAt: DateTime
+  }
+  class "结算快照\nSettlementSnapshot" as SettlementSnapshot {
+    - ledgerVersion: int
+    - memberBalances: JSON
+    - transactionIds: List
+    - capturedAt: DateTime
+  }
+  class "往来差额\nBalanceAdjustment" as BalanceAdjustment {
+    - type: AdjustmentType
+    - originalRefId: string
+    - fromMemberId: MemberId
+    - toMemberId: MemberId
+    - amount: Money
+    - status: AdjustmentStatus
+  }
+  class "收款确认\nReceiptConfirmation" as ReceiptConfirmation {
+    - confirmedBy: UserId
+    - confirmedAt: DateTime
+  }
+}
+
+package "预算聚合（聚合根：Budget）" as P_BUD {
+  class "预算\nBudget" as Budget {
+    - budgetId: BudgetId
+    - scope: BudgetScope
+    - ownerId: UserId
+    - ledgerId: LedgerId
+    - categoryId: CategoryId
+    - periodType: PeriodType
+    - amount: Money
+    - startDate: Date
+    - endDate: Date
+  }
+  class "预算周期\nBudgetPeriod" as BudgetPeriod {
+    - startDate: Date
+    - endDate: Date
+    - usedAmount: Money
+    - alert80At: DateTime
+    - alert100At: DateTime
+  }
+  class "预算提醒\nBudgetAlert" as BudgetAlert {
+    - threshold: int
+    - triggeredAt: DateTime
+    - consumedAmount: Money
+  }
+}
+
+package "读模型" as P_RM {
+  class "成员往来余额\nMemberBalance" as MemberBalance <<读模型>> {
+    - memberId: MemberId
+    - receivable: Money
+    - payable: Money
+    - confirmedReceived: Money
+    - confirmedPaid: Money
+    - currentRoundRemaining: Money
+    - nextRoundDiff: Money
+  }
+}
+
+Settlement *-down- "0..*" SettlementItem
+Settlement *-down- "0..1" SettlementSnapshot
+Settlement *-down- "0..*" BalanceAdjustment
+SettlementItem *-down- "0..*" Repayment : 分次还款
+Repayment *-down- "0..1" ReceiptConfirmation : 确认
+Budget *-down- "0..*" BudgetPeriod : 周期
+BudgetPeriod *-down- "0..*" BudgetAlert : 提醒
+
+BalanceAdjustment -[hidden]right- MemberBalance
+Budget -[hidden]right- Settlement
+
+@enduml

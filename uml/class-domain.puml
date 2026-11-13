@@ -1,0 +1,87 @@
+@startuml class-domain
+title 图 1  领域模型总览：六个聚合根与读模型
+
+skinparam defaultFontName "Microsoft YaHei"
+skinparam dpi 200
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 70
+hide circle
+hide empty members
+top to bottom direction
+
+package "身份与账本" as P1 {
+  class "用户\nUser" as User {
+    - userId: UserId
+    - status: UserStatus
+  }
+  class "账本\nLedger" as Ledger {
+    - ledgerId: LedgerId
+    - type: LedgerType
+    - version: int
+  }
+}
+
+package "交易、退款与更正" as P2 {
+  class "收支记录\nTransaction" as Transaction {
+    - transactionId: TransactionId
+    - amount: Money
+    - status: TransactionStatus
+  }
+  class "退款\nRefund" as Refund {
+    - refundId: RefundId
+    - amount: Money
+    - status: RefundStatus
+  }
+  class "更正与作废申请\nCorrectionRequest" as CorrectionRequest {
+    - requestId: RequestId
+    - targetType: TargetType
+    - status: RequestStatus
+  }
+}
+
+package "结算与预算" as P3 {
+  class "结算方案\nSettlement" as Settlement {
+    - settlementId: SettlementId
+    - status: SettlementStatus
+    - version: int
+  }
+  class "预算\nBudget" as Budget {
+    - budgetId: BudgetId
+    - scope: BudgetScope
+    - amount: Money
+  }
+}
+
+package "读模型与支撑\n（只读查询，不持有聚合引用）" as P4 {
+  class "查询条件\nQueryCondition" as QueryCondition
+  class "消费汇总\nConsumptionSummary" as ConsumptionSummary
+  class "成员统计\nMemberStatistics" as MemberStatistics
+  class "导出任务\nExportTask" as ExportTask
+  class "操作日志\nOperationLog" as OperationLog
+  class "幂等记录\nIdempotencyRecord" as IdempotencyRecord
+}
+
+User "1" -down- "0..*" Ledger : 参与
+Ledger "1" -down- "0..*" Transaction : 记录
+Ledger "1" -down- "0..*" Settlement : 结算
+Ledger "1" -down- "0..*" Budget : 预算
+Transaction "1" -down- "0..*" Refund : 原支出
+Transaction "1" -down- "0..*" CorrectionRequest : 申请更正
+
+QueryCondition -[hidden]right- ConsumptionSummary
+ConsumptionSummary -[hidden]right- MemberStatistics
+MemberStatistics -[hidden]right- ExportTask
+ExportTask -[hidden]right- OperationLog
+OperationLog -[hidden]right- IdempotencyRecord
+Budget -[hidden]down- QueryCondition
+
+note bottom of CorrectionRequest
+  targetType 为 TRANSACTION 或 REFUND，二选一；
+  同一申请只指向其中一个
+end note
+
+@enduml
