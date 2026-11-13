@@ -1,0 +1,67 @@
+@startuml seq-settlement
+title 图 10  时序图：生成结算方案、锁定与收款确认
+
+skinparam defaultFontName "Microsoft YaHei"
+skinparam dpi 200
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #333333
+  LifeLineBorderColor #666666
+  ParticipantBorderColor #333333
+  ParticipantBackgroundColor #F7F7F7
+}
+autonumber
+
+actor "管理员" as Admin
+participant "结算界面\nM11" as UI
+participant "结算服务\nM6" as SVC
+participant "结算计算器\nSettlementCalculator" as CALC
+participant "结算方案\nSettlement" as SET
+participant "还款登记\nRepayment" as REP
+actor "付款成员" as Payer
+actor "收款成员" as Payee
+
+Admin -> UI : 生成结算方案
+UI -> SVC : createSettlement(ledgerId)
+SVC -> SVC : 检查未决审核、更正与退款
+alt 存在未决事项
+  SVC --> UI : 拒绝并列出阻塞项
+else 无未决事项
+  SVC -> CALC : 计算成员净额
+  CALC --> SVC : 净额与转账建议
+  SVC -> SET : 创建草稿并保存计算依据
+  SVC --> UI : 展示应付方、应收方与金额
+end
+
+Admin -> UI : 确认锁定
+UI -> SVC : lock(settlementId, version)
+SVC -> SET : 校验版本并锁定
+SET -> SET : 保存快照
+SVC --> UI : 已锁定
+
+Payer -> UI : 登记还款（金额）
+UI -> SVC : registerRepayment(settlementId, amount)
+SVC -> SET : 查询剩余欠款
+alt 超过剩余或重复提交
+  SVC --> UI : 拒绝并提示剩余额度
+else 合法
+  SVC -> REP : 创建待确认登记
+  SVC --> UI : 等待收款人确认
+end
+
+Payee -> UI : 确认收款
+UI -> SVC : confirm(repaymentId, version)
+SVC -> REP : 确认登记
+SVC -> SET : 扣减剩余并更新状态
+alt 全部结清
+  SET -> SET : 归档
+end
+SVC --> UI : 返回本轮剩余待收待付
+
+note over SVC
+  登记与确认分离，只有收款人确认后才减少欠款；
+  重复确认与超额确认按幂等键和剩余额度拦截；
+  每次状态变更写操作日志（M9）
+end note
+
+@enduml

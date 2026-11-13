@@ -1,0 +1,43 @@
+@startuml state-settlement
+title 图 9  结算方案（Settlement）状态图
+
+skinparam defaultFontName "Microsoft YaHei"
+skinparam dpi 200
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F7F7F7
+  BorderColor #333333
+}
+
+[*] --> Draft : 生成结算方案
+Draft --> Locked : 确认锁定（保存快照）
+Draft --> Cancelled : 取消
+
+Locked --> PartiallyPaid : 首笔收款确认
+Locked --> Closed : 全部付清
+Locked --> Cancelled : 取消（无收款、无未处理登记）
+
+PartiallyPaid --> PartiallyPaid : 继续收款
+PartiallyPaid --> Closed : 尾款确认
+
+Closed --> [*]
+Cancelled --> [*]
+
+state "草稿\nDRAFT" as Draft
+state "已锁定\nLOCKED" as Locked
+state "部分收款\nPARTIALLY_PAID" as PartiallyPaid
+state "已归档\nCLOSED" as Closed
+state "已取消\nCANCELLED" as Cancelled
+
+note right of Locked
+  同一账本同时只有一个未结清方案；
+  确认时保存账目版本、份额与成员净额
+end note
+
+note right of Closed
+  归档后不重开；
+  后续退款或补账只生成差额，
+  进入下一轮结算
+end note
+
+@enduml

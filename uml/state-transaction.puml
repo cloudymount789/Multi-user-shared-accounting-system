@@ -1,0 +1,50 @@
+@startuml state-transaction
+title 图 8  收支记录（Transaction）状态图
+
+skinparam defaultFontName "Microsoft YaHei"
+skinparam dpi 200
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F7F7F7
+  BorderColor #333333
+}
+
+[*] --> Pending : 提交共享记录
+[*] --> Effective : 个人记录保存
+
+state "待审核\nPENDING_REVIEW" as Pending
+state "已生效\nEFFECTIVE" as Effective
+state "已驳回\nREJECTED" as Rejected
+state "已撤回\nWITHDRAWN" as Withdrawn
+state "已作废\nVOIDED" as Voided
+
+Pending --> Effective : 审核通过
+Pending --> Rejected : 驳回（必填原因）
+Pending --> Withdrawn : 提交者撤回
+
+Rejected --> Pending : 修改后重提
+Withdrawn --> Pending : 修改后重提
+
+Effective --> Effective : 批准更正（保留旧版本）
+Effective --> Voided : 批准作废（无生效退款且未锁定）
+
+Voided --> [*]
+
+note right of Pending
+  普通成员不能审核；
+  旧版本不能再次批准；
+  撤回前的旧页面不能继续确认
+end note
+
+note bottom of Effective
+  已生效不能直接撤回或覆盖历史；
+  有生效退款的支出不能直接作废；
+  已锁定记录只能走关联调整
+end note
+
+note right of Voided
+  不能通过普通编辑恢复，
+  也不再计入有效收支
+end note
+
+@enduml
