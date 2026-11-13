@@ -1,0 +1,75 @@
+@startuml component
+title 图 6  组件图：模块划分与依赖关系
+
+skinparam defaultFontName "Microsoft YaHei"
+skinparam dpi 200
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 45
+hide circle
+hide empty members
+top to bottom direction
+
+actor "用户" as User
+
+package "表现层" as P11 {
+  component "M11 表现层与交互" as M11
+}
+
+package "业务模块（按聚合根与用例边界拆分）" as PBIZ {
+  component "M1 账本与成员" as M1
+  component "M2 身份、角色与权限" as M2
+  component "M3 记账与分摊" as M3
+  component "M4 审核与生命周期" as M4
+  component "M5 退款与冲减" as M5
+  component "M6 结算与往来" as M6
+  component "M7 查询与统计" as M7
+  component "M8 预算与提醒" as M8
+}
+
+component "M10 一致性与性能" as M10
+component "M9 日志与审计" as M9
+component "M0 金额、尾分、状态机、契约" as M0
+
+package "基础设施（依赖倒置：实现仓储与存储）" as PINF {
+  component "M12 持久化、备份与文件" as M12
+  database "MySQL" as DB
+  component "对象存储" as OSS
+  component "备份任务" as Backup
+}
+
+User --> M11 : 使用
+M11 --> PBIZ
+PINF ..> M3 : 实现仓储
+M12 --> DB : 读写
+M12 --> OSS : 附件
+M12 --> Backup : 每日备份
+
+M3 --> M4 : 提交审核
+M5 --> M4 : 读取原支出
+M6 --> M5 : 读取有效退款
+M6 --> M4 : 读取生效记录
+M7 --> M6 : 往来统计
+M8 --> M7 : 读取净消费
+M1 --> M2 : 鉴权
+M4 --> M9
+M4 --> M10
+M10 ..> M0
+
+M4 -[hidden]down- M9
+M10 -[hidden]right- M9
+M9 -[hidden]right- M0
+M6 -[hidden]right- M12
+
+legend bottom
+  **为什么这样分**
+  1. 按聚合边界拆：M1 管账本与成员，M3 到 M6 沿交易生命周期各自拥有聚合根
+  2. 按读写分离拆：M7、M8 只读查询与提醒，不写业务表
+  3. 按横切职责拆：M2 鉴权、M9 日志、M10 幂等与锁，避免散落在每个模块
+  4. 按依赖方向拆：M0 只放纯算法与契约，M12 以依赖倒置实现仓储和外部存储
+  5. M4 到 M9、M10 的箭头表示事件与切面的作用方向，不是编译期依赖
+endlegend
+
+@enduml
