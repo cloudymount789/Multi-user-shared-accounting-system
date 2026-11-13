@@ -6,6 +6,7 @@
 3. 并发控制靠每个聚合根的 `version: int`，状态变更走状态机，非法转换直接拒绝
 4. 时间统一存 UTC，展示时转本地时区；日期区间一律含首尾
 5. 状态、角色、方向、类型都用枚举，不落字符串常量；历史快照用 JSON 存，只读不改
+6. 类图中的属性为关键属性节选，完整字段以本表为准
 
 ---
 
@@ -54,7 +55,7 @@
 |---|---|---|---|---|---|
 | Settlement 结算方案 | 聚合根 | 一次结算的净额方案、状态、锁定与取消条件 | settlementId、ledgerId、status、createdBy、createdAt、lockedAt、closedAt、cancelReason、version | \* — 1 Ledger；1 — 0..1 SettlementSnapshot；1 — 0..\* SettlementItem；1 — 0..\* Repayment；1 — 0..\* BalanceAdjustment | 017、018、019、021 |
 | SettlementItem 转账建议 | 实体 | 应付方、应收方、金额与计算依据 | itemId、settlementId、fromMemberId、toMemberId、amount、basis | \* — 1 Settlement；\* — 1 LedgerMember（应付、应收各一条）；1 — 0..\* Repayment | 017 |
-| SettlementSnapshot 结算快照 | 值对象 | 确认时保存的账目版本、成员净额与纳入明细 | snapshotId、settlementId、ledgerVersion、memberBalances、transactionIds[]、capturedAt | 1 — 1 Settlement | 017、019 |
+| SettlementSnapshot 结算快照 | 值对象 | 确认时保存的账目版本、成员净额与纳入明细 | snapshotId、settlementId、ledgerVersion、memberBalances、transactionIds[]、capturedAt | 1 — 0..1 Settlement | 017、019 |
 | Repayment 还款登记 | 实体 | 线下转账的登记、撤回、拒绝与确认状态 | repaymentId、settlementId、itemId、payerId、payeeId、amount、status、registeredAt、confirmedAt、rejectReason | \* — 1 Settlement；\* — 1 SettlementItem；1 — 0..1 ReceiptConfirmation | 018、021 |
 | ReceiptConfirmation 收款确认 | 实体 | 收款人对某笔还款的确认，只有确认才减少欠款 | confirmationId、repaymentId、confirmedBy、confirmedAt | 1 — 1 Repayment | 018 |
 | BalanceAdjustment 往来差额 | 实体 | 结清后的补账、退款、误确认更正产生的差额，关联原业务 | adjustmentId、ledgerId、type、originalRefType、originalRefId、fromMemberId、toMemberId、amount、reason、status、settlementId | \* — 1 Ledger；\* — 0..1 Settlement（纳入的方案） | 012、018、019 |
@@ -97,6 +98,18 @@
 | LedgerRepository、TransactionRepository、RefundRepository、CorrectionRequestRepository、SettlementRepository、BudgetRepository、OperationLogRepository、IdempotencyRepository | 各聚合所属模块 | M12 | 每个聚合根一个仓储，只暴露聚合级操作 |
 
 ---
+
+## 状态枚举
+
+| 枚举 | 取值 | 依据 REQ |
+| --- | --- | --- |
+| TransactionStatus | PENDING_REVIEW、EFFECTIVE、REJECTED、WITHDRAWN、VOIDED | 008、009、010 |
+| RefundStatus | PENDING_REVIEW、EFFECTIVE、REJECTED、WITHDRAWN、VOIDED | 011 |
+| CorrectionStatus | PENDING、APPROVED、REJECTED、WITHDRAWN | 010、011 |
+| SettlementStatus | DRAFT、LOCKED、PARTIALLY_PAID、CLOSED、CANCELLED | 017、018、019 |
+| RepaymentStatus | PENDING、CONFIRMED、WITHDRAWN、REJECTED | 018 |
+| MemberStatus | INVITED、ACTIVE、EXITED、REMOVED | 002、003 |
+| TransferStatus | PENDING、ACCEPTED、REJECTED、CANCELLED | 004 |
 
 ## 聚合边界与不变量
 

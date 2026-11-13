@@ -1,5 +1,5 @@
 @startuml class-identity
-title 图 4  身份与账本成员
+title 图 4  身份与账本成员\n（属性为节选，完整字段见 02-domain）
 
 skinparam defaultFontName "Microsoft YaHei"
 skinparam dpi 200

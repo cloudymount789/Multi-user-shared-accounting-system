@@ -1,5 +1,5 @@
 @startuml class-services
-title 图 5  领域服务、事件、端口与仓储接口
+title 图 5  领域服务、事件、端口与仓储接口\n（属性为节选，完整字段见 02-domain）
 
 skinparam defaultFontName "Microsoft YaHei"
 skinparam dpi 200

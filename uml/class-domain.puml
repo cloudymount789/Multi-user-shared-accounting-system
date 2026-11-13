@@ -1,5 +1,5 @@
 @startuml class-domain
-title 图 1  领域模型总览：聚合根、成员关系与读模型
+title 图 1  领域模型总览：聚合根、成员关系与读模型\n（属性为节选，完整字段见 02-domain）
 
 skinparam defaultFontName "Microsoft YaHei"
 skinparam dpi 200

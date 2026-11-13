@@ -1,5 +1,5 @@
 @startuml seq-settlement
-title 图 10  时序图：生成结算方案、锁定与收款确认
+title 图 11  时序图：生成结算方案、锁定与收款确认
 
 skinparam defaultFontName "Microsoft YaHei"
 skinparam dpi 200
@@ -18,6 +18,7 @@ participant "结算服务\nM6" as SVC
 participant "结算计算器\nSettlementCalculator" as CALC
 participant "结算方案\nSettlement" as SET
 participant "还款登记\nRepayment" as REP
+participant "收款确认\nReceiptConfirmation" as CONF
 actor "付款成员" as Payer
 actor "收款成员" as Payee
 
@@ -49,18 +50,26 @@ else 合法
   SVC --> UI : 等待收款人确认
 end
 
-Payee -> UI : 确认收款
-UI -> SVC : confirm(repaymentId, version)
-SVC -> REP : 确认登记
-SVC -> SET : 扣减剩余并更新状态
-alt 全部结清
-  SET -> SET : 归档
+alt 付款人撤回或收款人拒绝
+  SVC -> REP : 标记撤回或拒绝
+  SVC --> UI : 余额不变
+else 正常确认
+  Payee -> UI : 确认收款
+  UI -> SVC : confirm(repaymentId, version)
+  SVC -> CONF : 创建收款确认
+  CONF --> SVC : 确认结果
+  SVC -> REP : 标记已确认
+  SVC -> SET : 扣减剩余并更新状态
+  alt 全部结清
+    SET -> SET : 归档
+  end
+  SVC --> UI : 返回本轮剩余待收待付
 end
-SVC --> UI : 返回本轮剩余待收待付
 
 note over SVC
   登记与确认分离，只有收款人确认后才减少欠款；
   重复确认与超额确认按幂等键和剩余额度拦截；
+  快照由 SettlementSnapshot 保存，转账建议由 SettlementItem 承载；
   每次状态变更写操作日志（M9）
 end note
 

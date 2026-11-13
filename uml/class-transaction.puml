@@ -1,5 +1,5 @@
 @startuml class-transaction
-title 图 2  交易域类图：记账、审核与退款
+title 图 2  交易域类图：记账、审核与退款\n（属性为节选，完整字段见 02-domain）
 
 skinparam defaultFontName "Microsoft YaHei"
 skinparam dpi 200

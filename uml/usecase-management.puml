@@ -1,0 +1,52 @@
+@startuml usecase-management
+title 图 7-1  用例图：账号、账本与管理
+
+skinparam defaultFontName "Microsoft YaHei"
+skinparam dpi 200
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 20
+skinparam ranksep 30
+left to right direction
+
+actor "用户" as User
+actor "管理者（抽象）" as Manager
+actor "账主" as Owner
+actor "管理员" as Admin
+
+rectangle "多人共享记账系统" {
+  usecase "UC1 登录/注册" as UC1
+  usecase "UC2 创建账本" as UC2
+  usecase "UC3 邀请与加入" as UC3
+  usecase "UC4 转让账主" as UC4
+  usecase "UC5 设置成员角色" as UC5
+  usecase "UC6 移出成员" as UC6
+  usecase "UC7 审核收支记录" as UC7
+  usecase "UC8 生成结算方案" as UC8
+  usecase "UC9 检查未决事项" as UC9
+  usecase "UC10 查询操作日志" as UC10
+}
+
+User --> UC1
+User --> UC2
+
+Owner --|> Manager
+Admin --|> Manager
+
+Manager --> UC6
+Manager --> UC7
+Manager --> UC8
+Manager --> UC10
+
+Owner --> UC3
+Owner --> UC4
+Owner --> UC5
+
+UC8 ..> UC9 : <<include>>
+
+legend bottom
+  任何登录用户都可以创建账本并成为账主；
+  账主、管理员同时具备普通成员的日常用例，见 图 7-2
+endlegend
+
+@enduml

@@ -1,0 +1,37 @@
+@startuml state-repayment
+title 图 10  还款登记（Repayment）状态图
+
+skinparam defaultFontName "Microsoft YaHei"
+skinparam dpi 200
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #F7F7F7
+  BorderColor #333333
+}
+
+[*] --> Pending : 付款人登记还款
+Pending --> Confirmed : 收款人确认
+Pending --> Withdrawn : 付款人撤回
+Pending --> Rejected : 收款人拒绝（必填原因）
+
+Confirmed --> [*]
+Withdrawn --> [*]
+Rejected --> [*]
+
+state "待确认\nPENDING" as Pending
+state "已确认\nCONFIRMED" as Confirmed
+state "已撤回\nWITHDRAWN" as Withdrawn
+state "已拒绝\nREJECTED" as Rejected
+
+note right of Pending
+  登记金额不超过当时剩余欠款；
+  未确认的登记不减少欠款；
+  同一登记不能重复确认
+end note
+
+note bottom of Confirmed
+  确认后不能再撤回；
+  已确认金额累计不超过应付额
+end note
+
+@enduml

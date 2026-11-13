@@ -1,5 +1,5 @@
 @startuml class-settlement
-title 图 3  结算与预算类图：方案、还款与预算周期
+title 图 3  结算与预算类图：方案、还款与预算周期\n（属性为节选，完整字段见 02-domain）
 
 skinparam defaultFontName "Microsoft YaHei"
 skinparam dpi 200
