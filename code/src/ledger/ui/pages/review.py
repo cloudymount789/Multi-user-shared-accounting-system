@@ -271,7 +271,7 @@ class ReviewPage(Page):
         try:
             if row.target_type == "CORRECTION":
                 self.context.review.decide_correction(
-                    self.user_id, row.target_id, True, None, None
+                    self.user_id, row.target_id, True, None, row.version
                 )
             else:
                 self.context.review.approve(
@@ -295,7 +295,7 @@ class ReviewPage(Page):
         try:
             if row.target_type == "CORRECTION":
                 self.context.review.decide_correction(
-                    self.user_id, row.target_id, False, reason, None
+                    self.user_id, row.target_id, False, reason, row.version
                 )
             else:
                 self.context.review.reject(

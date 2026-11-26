@@ -236,7 +236,7 @@ class ReviewService:
             submitter_name=user_display_name(self.repos, request.applicant_id),
             occurred_at=request.created_at,
             status=str(request.status),
-            version=0,
+            version=self._target_version(request.target_type, request.target_id),
             reason=request.reason,
         )
 
