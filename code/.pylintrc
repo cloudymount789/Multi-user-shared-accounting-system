@@ -1,0 +1,13 @@
+[MAIN]
+py-version = 3.14
+extension-pkg-allow-list = PySide6.QtCore, PySide6.QtGui, PySide6.QtWidgets
+
+[FORMAT]
+max-line-length = 110
+
+[MESSAGES CONTROL]
+disable =
+    missing-function-docstring,
+    too-few-public-methods,
+    duplicate-code,
+    no-member
