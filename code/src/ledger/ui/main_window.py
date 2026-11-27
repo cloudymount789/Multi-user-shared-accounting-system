@@ -32,7 +32,7 @@ from ledger.domain.identity import Session, User
 from ledger.services.views import LedgerCard
 from ledger.ui.pages.base import Page
 from ledger.ui.pages.login import LoginPage
-from ledger.ui.theme import APP_QSS, PALETTE
+from ledger.ui.theme import PALETTE, apply_theme
 from ledger.ui.widgets import ensure_app, muted, show_error
 
 WINDOW_WIDTH = 1440
@@ -602,7 +602,7 @@ class MainWindow(QMainWindow):
 def run_app(context: AppContext) -> int:
     """启动桌面应用，返回 Qt 事件循环退出码。"""
     app = ensure_app()
-    app.setStyleSheet(APP_QSS)
+    apply_theme(app)
     window = MainWindow(context)
     window.show()
     return app.exec()

@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ledger.ui.theme import PALETTE, money_text, status_meta
+from ledger.ui.theme import PALETTE, apply_theme, money_text, status_meta
 
 
 class Card(QFrame):
@@ -329,8 +329,9 @@ APP: QApplication | None = None
 
 
 def ensure_app() -> QApplication:
-    """测试与截图脚本共用的 QApplication 单例。"""
+    """测试与截图脚本共用的 QApplication 单例，启动时强制亮色。"""
     global APP  # pylint: disable=global-statement
     if APP is None:
         APP = QApplication.instance() or QApplication([])
+        apply_theme(APP)
     return APP

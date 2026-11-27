@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import QApplication
+
 
 @dataclass(frozen=True)
 class Palette:
@@ -31,6 +35,60 @@ class Palette:
 
 
 PALETTE = Palette()
+
+
+def light_palette() -> QPalette:
+    """显式构造亮色调色板。
+
+    系统处于深色模式时，Qt 会把窗口、菜单、弹出列表的默认底色切成深色，
+    只写 QSS 无法覆盖 QMenu、QComboBox 弹出层、QScrollArea 视口等控件，
+    因此启动时统一设置调色板，保证界面始终是亮色（Windows 深色模式下尤其必要）。
+    """
+    colors = {
+        QPalette.ColorRole.Window: PALETTE.background,
+        QPalette.ColorRole.WindowText: PALETTE.text,
+        QPalette.ColorRole.Base: PALETTE.surface,
+        QPalette.ColorRole.AlternateBase: PALETTE.surface_alt,
+        QPalette.ColorRole.ToolTipBase: PALETTE.surface,
+        QPalette.ColorRole.ToolTipText: PALETTE.text,
+        QPalette.ColorRole.Text: PALETTE.text,
+        QPalette.ColorRole.Button: PALETTE.surface,
+        QPalette.ColorRole.ButtonText: PALETTE.text,
+        QPalette.ColorRole.BrightText: PALETTE.danger,
+        QPalette.ColorRole.Highlight: PALETTE.primary,
+        QPalette.ColorRole.HighlightedText: "#FFFFFF",
+        QPalette.ColorRole.Link: PALETTE.primary,
+        QPalette.ColorRole.PlaceholderText: PALETTE.text_muted,
+        QPalette.ColorRole.Light: "#FFFFFF",
+        QPalette.ColorRole.Midlight: PALETTE.border,
+        QPalette.ColorRole.Mid: PALETTE.border_strong,
+        QPalette.ColorRole.Dark: "#CBD5E1",
+        QPalette.ColorRole.Shadow: PALETTE.text_muted,
+    }
+    palette = QPalette()
+    for role, color in colors.items():
+        palette.setColor(role, QColor(color))
+    for role in (
+        QPalette.ColorRole.WindowText,
+        QPalette.ColorRole.Text,
+        QPalette.ColorRole.ButtonText,
+    ):
+        palette.setColor(QPalette.ColorGroup.Disabled, role, QColor(PALETTE.text_muted))
+    return palette
+
+
+def apply_theme(app: QApplication) -> None:
+    """把 Fusion 风格、亮色调色板与全局 QSS 一起应用到应用实例。"""
+    app.setStyle("Fusion")
+    app.setPalette(light_palette())
+    hints = app.styleHints()
+    setter = getattr(hints, "setColorScheme", None)
+    if setter is not None:
+        try:
+            setter(Qt.ColorScheme.Light)
+        except (RuntimeError, TypeError):
+            pass
+    app.setStyleSheet(APP_QSS)
 
 FONT_FAMILY = '"Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif'
 
@@ -277,6 +335,73 @@ QToolTip {{
     border: none;
     padding: 6px 8px;
     border-radius: 6px;
+}}
+QMainWindow, QDialog, QStackedWidget {{
+    background: {PALETTE.background};
+}}
+QScrollArea {{
+    background: transparent;
+    border: none;
+}}
+QScrollArea > QWidget > QWidget {{
+    background: transparent;
+}}
+QMenu {{
+    background: {PALETTE.surface};
+    color: {PALETTE.text};
+    border: 1px solid {PALETTE.border};
+    border-radius: 8px;
+    padding: 6px;
+}}
+QMenu::item {{
+    padding: 6px 20px;
+    border-radius: 6px;
+    color: {PALETTE.text};
+}}
+QMenu::item:selected {{
+    background: {PALETTE.primary_soft};
+    color: {PALETTE.primary};
+}}
+QMenu::separator {{
+    height: 1px;
+    background: {PALETTE.border};
+    margin: 4px 8px;
+}}
+QComboBox QAbstractItemView {{
+    background: {PALETTE.surface};
+    color: {PALETTE.text};
+    border: 1px solid {PALETTE.border};
+    outline: 0;
+    selection-background-color: {PALETTE.primary_soft};
+    selection-color: {PALETTE.primary};
+}}
+QListView, QTreeView, QTableView {{
+    background: {PALETTE.surface};
+    color: {PALETTE.text};
+    alternate-background-color: {PALETTE.surface_alt};
+    selection-background-color: {PALETTE.primary_soft};
+    selection-color: {PALETTE.text};
+}}
+QTabWidget::pane {{
+    background: {PALETTE.surface};
+    border: 1px solid {PALETTE.border};
+    border-radius: 12px;
+}}
+QCalendarWidget QWidget {{
+    background: {PALETTE.surface};
+    color: {PALETTE.text};
+}}
+QCalendarWidget QAbstractItemView {{
+    background: {PALETTE.surface};
+    color: {PALETTE.text};
+    selection-background-color: {PALETTE.primary};
+    selection-color: #FFFFFF;
+}}
+QCalendarWidget QToolButton {{
+    background: transparent;
+    color: {PALETTE.text};
+    border: none;
+    padding: 4px 8px;
 }}
 """
 

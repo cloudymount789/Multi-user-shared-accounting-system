@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from ledger.app import create_context  # noqa: E402
 from ledger.ui.main_window import MainWindow  # noqa: E402
-from ledger.ui.theme import APP_QSS  # noqa: E402
+from ledger.ui.theme import apply_theme  # noqa: E402
 from ledger.ui.widgets import ensure_app  # noqa: E402
 
 OUTPUT = Path(__file__).resolve().parents[2] / "evidence"
@@ -24,7 +24,7 @@ def main() -> int:
     context = create_context(":memory:")
     context.seed()
     app = ensure_app()
-    app.setStyleSheet(APP_QSS)
+    apply_theme(app)
     window = MainWindow(context)
     window.show()
     app.processEvents()
