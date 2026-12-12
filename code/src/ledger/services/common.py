@@ -98,6 +98,8 @@ def check_version(expected_version: int | None, current_version: int) -> None:
 
 def parse_day(text: str) -> datetime:
     """把 YYYY-MM-DD 解析为当天零点。"""
+    if not isinstance(text, str):
+        raise BusinessError(ErrorCode.E_VALIDATION, "日期必须是 YYYY-MM-DD 文本", "date")
     try:
         return datetime.strptime(text, "%Y-%m-%d")
     except ValueError as exc:
@@ -183,7 +185,11 @@ class Page:
     offset: int = 0
 
     def validate(self) -> None:
+        if isinstance(self.limit, bool) or not isinstance(self.limit, int):
+            raise BusinessError(ErrorCode.E_VALIDATION, "分页大小必须是整数", "limit")
         if self.limit <= 0 or self.limit > 500:
             raise BusinessError(ErrorCode.E_VALIDATION, "分页大小应在 1–500 之间", "limit")
+        if isinstance(self.offset, bool) or not isinstance(self.offset, int):
+            raise BusinessError(ErrorCode.E_VALIDATION, "偏移量必须是整数", "offset")
         if self.offset < 0:
             raise BusinessError(ErrorCode.E_VALIDATION, "偏移量不能为负", "offset")

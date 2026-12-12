@@ -377,21 +377,41 @@ class EntryService:
         shares: list[tuple[str, int]] | None,
     ) -> list[tuple[str, int]]:
         """按均分或自定义份额得到按 join_seq 排列的分摊。"""
-        if shares:
+        if shares is not None:
+            if isinstance(shares, (str, bytes)) or not isinstance(shares, list):
+                raise BusinessError(
+                    ErrorCode.E_VALIDATION, "分摊明细必须是列表", "shares"
+                )
+            if not shares:
+                raise BusinessError(ErrorCode.E_VALIDATION, "分摊明细不能为空", "shares")
             pairs = []
             seen: set[str] = set()
             for item in shares:
                 if isinstance(item, Split):
                     member_id, share_cents = item.member_id, item.share_cents
-                else:
+                elif isinstance(item, (list, tuple)) and len(item) == 2:
                     member_id, share_cents = item
+                else:
+                    raise BusinessError(
+                        ErrorCode.E_VALIDATION,
+                        "分摊明细的每一项必须是（成员，份额）二元组",
+                        "shares",
+                    )
+                if not isinstance(member_id, str) or not member_id:
+                    raise BusinessError(
+                        ErrorCode.E_VALIDATION, "成员标识必须是非空文本", "shares"
+                    )
+                if isinstance(share_cents, bool) or not isinstance(share_cents, int):
+                    raise BusinessError(
+                        ErrorCode.E_VALIDATION, "份额必须是非负整数分", "shares"
+                    )
                 if member_id in seen:
                     raise BusinessError(
                         ErrorCode.E_VALIDATION, f"参与成员重复：{member_id}", "shares"
                     )
                 seen.add(member_id)
                 member = self._active_member(ledger_id, member_id, "shares")
-                pairs.append((member, int(share_cents)))
+                pairs.append((member, share_cents))
             if participant_member_ids:
                 requested = {
                     self._active_member(ledger_id, member_id, "participant_member_ids").member_id
