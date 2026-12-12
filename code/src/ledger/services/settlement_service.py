@@ -35,6 +35,7 @@ from ledger.domain.settlement import (
     MemberBalance,
     Repayment,
     Settlement,
+    SettlementItem,
     SettlementSnapshot,
 )
 from ledger.domain.transaction import Transaction
@@ -260,7 +261,8 @@ class SettlementService:
     def lock(self, actor_id: str, settlement_id: str, expected_version: int) -> Settlement:
         """确认锁定并保存冻结快照（REQ-017、REQ-019）。
 
-        快照记录账目版本、成员净额与纳入交易标识，落库后不再改写。
+        锁定前按最新账目重算净额，与方案里已存的转账建议逐成员比对；
+        账目已变化时拒绝锁定并要求重新生成，快照只记录建议覆盖的收支。
         """
         settlement = self._load(settlement_id)
         self.guard.require(actor_id, settlement.ledger_id, PermissionAction.SETTLE)
@@ -273,10 +275,11 @@ class SettlementService:
             )
 
         base_version = settlement.version
+        balances, transaction_ids = self._current_balances(settlement.ledger_id)
+        self._ensure_items_current(settlement, balances, transaction_ids)
         with self.db.transaction():
             snapshot = settlement.snapshot
             if snapshot is None:
-                balances, transaction_ids = self._current_balances(settlement.ledger_id)
                 snapshot = self._snapshot(
                     settlement.settlement_id,
                     self.guard.ledger(settlement.ledger_id).version,
@@ -612,8 +615,16 @@ class SettlementService:
 
         差额方向按当前真实净额生成：净额为负的成员应付给净额为正的成员，
         记录只作下一轮结算的依据，不改动已归档的结算方案。
+        存在未结清方案时拒绝登记，避免把本轮尚未收回的欠款重复算成下一轮差额。
         """
         self.guard.require(actor_id, ledger_id, PermissionAction.SETTLE)
+        opened = self.repos.settlements.open_for_ledger(ledger_id)
+        if opened is not None:
+            raise BusinessError(
+                ErrorCode.E_STATE,
+                f"该账本还有未结清方案（{_status_text(opened.status)}），请先结清后再登记差额",
+                "ledger_id",
+            )
         closed = self.repos.settlements.list_by_ledger(ledger_id, SettlementStatus.CLOSED)
         if not closed:
             raise BusinessError(
@@ -719,30 +730,65 @@ class SettlementService:
     def _current_balances(
         self, ledger_id: str
     ) -> tuple[list[MemberBalance], list[str]]:
-        """计算当前成员净额，并返回纳入结算的已生效支出标识。"""
+        """计算当前成员净额，并返回纳入结算的已生效收支标识。
+
+        净额一律由生效收支、退款和已确认还款算出；差额记录只作历史凭据，
+        退款等变化已经体现在净额里，不能再把已确认差额叠加一次（REQ-019）。
+        """
         transactions = self._transactions(ledger_id)
         balances = self.calculator.net_balances(
             transactions, self._refunds(ledger_id), self._confirmed_repayments(ledger_id)
         )
-        for adjustment in self.repos.settlements.adjustments(
-            ledger_id, status=AdjustmentStatus.CONFIRMED
-        ):
-            for balance in balances:
-                if balance.member_id == adjustment.from_member_id:
-                    net = balance.net_cents - adjustment.amount_cents
-                    balance.receivable_cents = max(net, 0)
-                    balance.payable_cents = max(-net, 0)
-                elif balance.member_id == adjustment.to_member_id:
-                    net = balance.net_cents + adjustment.amount_cents
-                    balance.receivable_cents = max(net, 0)
-                    balance.payable_cents = max(-net, 0)
         transaction_ids = [
             transaction.transaction_id
             for transaction in transactions
             if transaction.status is TransactionStatus.EFFECTIVE
-            and transaction.direction is Direction.EXPENSE
+            and transaction.direction in (Direction.EXPENSE, Direction.INCOME)
         ]
         return balances, transaction_ids
+
+    def _item_nets(self, items: list[SettlementItem]) -> dict[str, int]:
+        """把转账建议折算成每个成员的净额，正数为应收、负数为应付。"""
+        net: dict[str, int] = {}
+        for item in items:
+            net[item.from_member_id] = (
+                net.get(item.from_member_id, 0) - item.amount_cents
+            )
+            net[item.to_member_id] = net.get(item.to_member_id, 0) + item.amount_cents
+        return net
+
+    def _source_transaction_ids(self, items: list[SettlementItem]) -> set[str]:
+        """从建议的计算依据里取出生成方案时的来源收支标识。"""
+        transaction_ids: set[str] = set()
+        for item in items:
+            try:
+                payload = json.loads(item.basis or "{}")
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(payload, dict):
+                continue
+            for value in payload.get("source_transaction_ids", []):
+                transaction_ids.add(str(value))
+        return transaction_ids
+
+    def _ensure_items_current(
+        self,
+        settlement: Settlement,
+        balances: list[MemberBalance],
+        transaction_ids: list[str],
+    ) -> None:
+        """锁定前比对最新净额与已存建议，账目变了就要求重新生成（REQ-017、REQ-021）。"""
+        current = {balance.member_id: balance.net_cents for balance in balances}
+        stored = self._item_nets(settlement.items)
+        for member_id in set(current) | set(stored):
+            if current.get(member_id, 0) != stored.get(member_id, 0):
+                raise BusinessError(
+                    ErrorCode.E_CONFLICT, "账目已变化，请重新生成方案", "items"
+                )
+        if self._source_transaction_ids(settlement.items) != set(transaction_ids):
+            raise BusinessError(
+                ErrorCode.E_CONFLICT, "账目已变化，请重新生成方案", "items"
+            )
 
     def _blockers(self, ledger_id: str) -> list[str]:
         """列出阻止生成方案的未决事项（时序图分支 A）。"""

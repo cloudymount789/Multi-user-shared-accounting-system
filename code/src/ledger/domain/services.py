@@ -44,6 +44,8 @@ class SettlementCalculator:
     net_paid = 生效支出实付 - 收到的生效退款 + 已确认还款付出；
     net_share = 生效支出份额 - 收到的退款分配；
     balance = net_paid - net_share - 已确认还款收到。
+    共同收入按负支出对称处理，收款人实收与各人所得都取负号，
+    收款人净额为“本人份额 - 总额”，其他参与人为各自所得。
     """
 
     def net_balances(
@@ -64,17 +66,18 @@ class SettlementCalculator:
         for transaction in transactions:
             if transaction.status is not TransactionStatus.EFFECTIVE:
                 continue
-            if transaction.direction is not Direction.EXPENSE:
-                continue
             payer = transaction.payer_member_id
             if not payer:
                 continue
-            _add(paid, payer, transaction.amount_cents)
+            # 共同收入与支出对称：收款人先记一笔负数实收，各人所得也记负数份额，
+            # 收款人净额 = 本人份额 - 总额，其他参与人净额 = 各自份额。
+            sign = -1 if transaction.direction is Direction.INCOME else 1
+            _add(paid, payer, sign * transaction.amount_cents)
             if transaction.splits:
                 for split in transaction.splits:
-                    _add(share, split.member_id, split.share_cents)
+                    _add(share, split.member_id, sign * split.share_cents)
             else:
-                _add(share, payer, transaction.amount_cents)
+                _add(share, payer, sign * transaction.amount_cents)
 
         for refund in refunds:
             if refund.status is not RefundStatus.EFFECTIVE:
