@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import os
 
-# PySide6 离屏渲染：Windows 下必须显式指向系统字体目录，否则文字渲染为方块
+# PySide6 离屏渲染：Windows 下必须显式指向系统字体目录，否则文字渲染为方块；
+# 其他平台沿用系统默认字体目录，避免 CI 上指向不存在的路径
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
+if os.name == "nt":
+    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
 
 from collections.abc import Iterator
 
