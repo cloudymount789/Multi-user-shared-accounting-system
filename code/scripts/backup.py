@@ -1,4 +1,4 @@
-"""数据库备份：复制 sqlite 单文件并保留时间戳。"""
+"""数据库备份：用 SQLite 在线备份接口生成完整快照并保留时间戳。"""
 
 from __future__ import annotations
 
