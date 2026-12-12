@@ -156,9 +156,16 @@ class RefundService:
     ) -> list[MemberRefundBalance]:
         """返回逐人当前份额、累计已退与剩余可退额。"""
         transaction = self._load_transaction(transaction_id)
-        self.guard.require(
+        member = self.guard.require(
             actor_id, transaction.ledger_id, PermissionAction.VIEW
         )
+        if member.status.value in ("EXITED", "REMOVED"):
+            if transaction.recorder_id != actor_id and not is_related_to_member(
+                transaction, member.member_id
+            ):
+                raise BusinessError(
+                    ErrorCode.E_FORBIDDEN, "只能查看与本人相关的记录", "transaction_id"
+                )
         return refundable_balances(self.repos, transaction)
 
     def preview(
@@ -219,11 +226,17 @@ class RefundService:
         """登记退款，共享账待审核、个人账直接生效（REQ-011）。"""
         ensure_amount(amount_cents)
         received = _as_date(received_at)
+        digest = request_digest(
+            transaction_id=transaction_id,
+            amount_cents=amount_cents,
+            received_at=received,
+            actor_id=actor_id,
+        )
 
         with self._db.transaction():
             if idempotency_key:
                 existing_ref = ensure_idempotent(
-                    self.repos, _SCOPE_REGISTER, idempotency_key, ""
+                    self.repos, _SCOPE_REGISTER, idempotency_key, "", digest
                 )
                 if existing_ref:
                     existing = self.repos.refunds.by_id(existing_ref, with_allocations=True)
@@ -312,12 +325,7 @@ class RefundService:
                 _SCOPE_REGISTER,
                 idempotency_key,
                 refund.refund_id,
-                request_digest(
-                    transaction_id=transaction_id,
-                    amount_cents=amount_cents,
-                    received_at=received,
-                    actor_id=actor_id,
-                ),
+                digest,
             )
             if status is RefundStatus.EFFECTIVE:
                 self._publish(

@@ -9,18 +9,29 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from ledger.core.clock import today as clock_today
-from ledger.core.enums import BudgetScope, MemberStatus, PeriodType
+from ledger.core.enums import BudgetScope, MemberStatus, PeriodType, Role
 from ledger.core.errors import BusinessError, ErrorCode
 from ledger.core.events import DomainEvent
 from ledger.core.ids import new_id
 from ledger.core.policy import PermissionAction
 from ledger.domain.budget import Budget, BudgetAlert, BudgetPeriod
+from ledger.domain.identity import LedgerMember
 from ledger.infra.repositories import RepositorySet
 from ledger.services.common import AccessGuard, write_log
 from ledger.services.query_service import ledger_flow, member_flow
 from ledger.services.views import BudgetCard
 
 _THRESHOLDS = (80, 100)
+
+
+def _can_evaluate(member: LedgerMember, budget: Budget) -> bool:
+    """评估会写入周期与提醒，只处理调用者有权管理的预算（REQ-016、REQ-024）。
+
+    个人与分类预算只看本人；共享与活动预算只允许账主和管理员。
+    """
+    if budget.scope in (BudgetScope.PERSONAL, BudgetScope.CATEGORY):
+        return budget.owner_id == member.user_id
+    return member.role in (Role.OWNER, Role.ADMIN)
 
 
 def _as_date(value: object, field_name: str) -> date:
@@ -284,12 +295,14 @@ class BudgetService:
     ) -> list[BudgetAlert]:
         """按业务日期评估全部启用预算，返回本次新触发的提醒。"""
         ledger = self.guard.ledger(ledger_id)
-        self.guard.active_member(actor_id, ledger_id)
+        member = self.guard.active_member(actor_id, ledger_id)
         on_date = _as_date(on_date, "on_date")
         ledger_id = ledger.ledger_id
         triggered: list[BudgetAlert] = []
         with self.repos.budgets.db.transaction():
             for budget in self.repos.budgets.list_by_ledger(ledger_id, enabled_only=True):
+                if not _can_evaluate(member, budget):
+                    continue
                 if on_date < budget.start_date or on_date > budget.end_date:
                     continue
                 start, end = budget.period_for(on_date)

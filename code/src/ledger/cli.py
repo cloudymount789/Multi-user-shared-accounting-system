@@ -33,7 +33,9 @@ def run_demo(context: AppContext) -> int:
         print(f"  {member.nickname:<4} {member.member.role.value:<6} {member.member.status.value}")
 
     _line("记一笔")
-    categories = context.entry.suggest_categories(ledger_id, Direction.EXPENSE)
+    categories = context.entry.suggest_categories(
+        user.user_id, ledger_id, Direction.EXPENSE
+    )
     category_id = categories[0].category_id if categories else None
     payer = next(m for m in members if m.member.user_id == user.user_id)
     participants = [m.member.member_id for m in members]

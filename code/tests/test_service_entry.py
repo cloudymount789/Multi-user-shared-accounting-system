@@ -451,8 +451,12 @@ def test_withdraw_and_edit_rules(repos, service, shared):
 def test_suggest_categories_filters_direction(repos, service, shared):
     """REQ-005：类别建议按方向过滤。"""
     h.add_category(repos, shared.ledger, name="工资", direction=Direction.INCOME)
-    expense = service.suggest_categories(shared.ledger.ledger_id, Direction.EXPENSE)
-    income = service.suggest_categories(shared.ledger.ledger_id, "INCOME")
+    expense = service.suggest_categories(
+        shared.owner.user_id, shared.ledger.ledger_id, Direction.EXPENSE
+    )
+    income = service.suggest_categories(
+        shared.owner.user_id, shared.ledger.ledger_id, "INCOME"
+    )
     assert [category.name for category in expense] == ["餐饮"]
     assert [category.name for category in income] == ["工资"]
     assert shared.member_c.status is MemberStatus.ACTIVE

@@ -42,7 +42,9 @@ def _worker(
         keyword="",
     )
     members = context.ledger.members(owner_id, ledger_id)
-    categories = context.entry.suggest_categories(ledger_id, Direction.EXPENSE)
+    categories = context.entry.suggest_categories(
+        owner_id, ledger_id, Direction.EXPENSE
+    )
     start.wait()
     for round_index in range(5):
         started = time.perf_counter()

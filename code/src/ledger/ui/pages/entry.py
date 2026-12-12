@@ -326,7 +326,7 @@ class EntryPage(Page):
         """按当前方向刷新类别下拉。"""
         try:
             categories = self.context.entry.suggest_categories(
-                self.ledger_id, self._direction()
+                self.user_id, self.ledger_id, self._direction()
             )
         except BusinessError as exc:
             self._set_error("category", exc.message)

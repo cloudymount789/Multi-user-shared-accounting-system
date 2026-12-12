@@ -89,6 +89,46 @@ def request_digest(**parts: object) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _create_scope(ledger_id: str) -> str:
+    """幂等范围带上账本，同一个键在不同账本互不命中（REQ-020）。"""
+    return f"{_SCOPE_CREATE}:{ledger_id}"
+
+
+def _create_request_digest(
+    ledger_id: str,
+    direction: Direction,
+    amount_cents: int,
+    category_id: str | None,
+    payer_member_id: str,
+    participant_member_ids: list[str] | None,
+    shares: list[tuple[str, int]] | None,
+    occurred_at: datetime | None,
+    note: str,
+) -> str:
+    """按录入请求的原始内容计算摘要，供幂等命中时比对（REQ-020）。"""
+    share_pairs: list[object] | None = None
+    if shares is not None:
+        share_pairs = []
+        for item in shares:
+            if isinstance(item, Split):
+                share_pairs.append([item.member_id, item.share_cents])
+            elif isinstance(item, (list, tuple)) and len(item) == 2:
+                share_pairs.append([item[0], item[1]])
+            else:
+                share_pairs.append(item)
+    return request_digest(
+        ledger_id=ledger_id,
+        direction=str(direction),
+        amount_cents=amount_cents,
+        category_id=category_id,
+        payer_member_id=payer_member_id,
+        participant_member_ids=list(participant_member_ids or []),
+        shares=share_pairs,
+        occurred_at=occurred_at,
+        note=note.strip(),
+    )
+
+
 def ensure_direction(direction: object) -> Direction:
     """把入参转换为收支方向枚举。"""
     if isinstance(direction, Direction):
@@ -459,10 +499,11 @@ class EntryService:
             for member_id, share_cents in plain
         ]
 
-    def suggest_categories(self, ledger_id: str, direction: Direction | str) -> list[Category]:
-        """按方向返回本账本可用类别（REQ-005）。"""
-        if self.repos.ledgers.by_id(ledger_id) is None:
-            raise BusinessError(ErrorCode.E_NOT_FOUND, "账本不存在", "ledger_id")
+    def suggest_categories(
+        self, actor_id: str, ledger_id: str, direction: Direction | str
+    ) -> list[Category]:
+        """按方向返回本账本可用类别（REQ-005、REQ-024）。"""
+        self.guard.require(actor_id, ledger_id, PermissionAction.VIEW)
         return self.repos.categories.list_by_ledger(ledger_id, ensure_direction(direction))
 
     # ------------------------------------------------------------------ 录入
@@ -489,17 +530,35 @@ class EntryService:
             raise BusinessError(ErrorCode.E_VALIDATION, "备注必须是文本", "note")
 
         with self._db.transaction():
+            self.guard.require(actor_id, ledger_id, PermissionAction.RECORD)
+            ledger = self.guard.ledger(ledger_id)
+            scope = _create_scope(ledger_id)
+            digest = _create_request_digest(
+                ledger_id=ledger_id,
+                direction=direction_value,
+                amount_cents=amount_cents,
+                category_id=category_id,
+                payer_member_id=payer_member_id,
+                participant_member_ids=participant_member_ids,
+                shares=shares,
+                occurred_at=occurred_at,
+                note=note,
+            )
             if idempotency_key:
                 existing_ref = ensure_idempotent(
-                    self.repos, _SCOPE_CREATE, idempotency_key, ""
+                    self.repos, scope, idempotency_key, "", digest
                 )
                 if existing_ref:
                     existing = self.repos.transactions.by_id(existing_ref, with_splits=True)
                     if existing is not None:
+                        if existing.ledger_id != ledger_id:
+                            raise BusinessError(
+                                ErrorCode.E_FORBIDDEN,
+                                "幂等记录不属于当前账本",
+                                "ledger_id",
+                            )
                         return existing
 
-            self.guard.require(actor_id, ledger_id, PermissionAction.RECORD)
-            ledger = self.guard.ledger(ledger_id)
             self._category(ledger_id, category_id, direction_value)
             payer = self._active_member(ledger_id, payer_member_id, "payer_member_id")
             plain_shares = self._shares_from_input(
@@ -552,19 +611,10 @@ class EntryService:
             )
             remember_idempotent(
                 self.repos,
-                _SCOPE_CREATE,
+                scope,
                 idempotency_key,
                 transaction.transaction_id,
-                request_digest(
-                    ledger_id=ledger_id,
-                    direction=str(direction_value),
-                    amount_cents=amount_cents,
-                    category_id=category_id,
-                    payer_member_id=payer_member_id,
-                    shares=plain_shares,
-                    occurred_at=transaction.occurred_at,
-                    note=transaction.note,
-                ),
+                digest,
             )
             return transaction
 

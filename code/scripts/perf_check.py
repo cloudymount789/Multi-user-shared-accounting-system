@@ -133,7 +133,9 @@ def main() -> int:
     print(f"个人月汇总：均值 {mean:.1f}ms，P95 {p95:.1f}ms，最大 {worst:.1f}ms")
 
     members = context.ledger.members(owner_id, ledger_id)
-    categories = context.entry.suggest_categories(ledger_id, Direction.EXPENSE)
+    categories = context.entry.suggest_categories(
+        owner_id, ledger_id, Direction.EXPENSE
+    )
     save_times = []
     for index in range(100):
         started = time.perf_counter()

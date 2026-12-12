@@ -102,10 +102,11 @@ CREATE TABLE IF NOT EXISTS transactions (
         status IN ('PENDING_REVIEW', 'EFFECTIVE', 'REJECTED', 'WITHDRAWN', 'VOIDED')
     ),
     current_version_no INTEGER NOT NULL DEFAULT 1,
-    idempotency_key TEXT UNIQUE,
+    idempotency_key TEXT,
     version INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    UNIQUE (ledger_id, idempotency_key)
 );
 CREATE INDEX IF NOT EXISTS idx_transactions_ledger_time ON transactions(ledger_id, occurred_at);
 CREATE INDEX IF NOT EXISTS idx_transactions_status ON transactions(status);

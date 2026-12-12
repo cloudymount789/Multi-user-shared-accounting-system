@@ -141,13 +141,21 @@ def ensure_idempotent(
     result_ref: str,
     request_hash: str = "",
 ) -> str | None:
-    """幂等键命中时返回已有结果引用，未命中返回 None（REQ-020）。"""
+    """幂等键命中时返回已有结果引用，未命中返回 None（REQ-020）。
+
+    传入了请求摘要时会与首次记录比对，同键不同内容抛 E_IDEMPOTENT，
+    与 settlement_service 的判定保持一致。
+    """
     if not request_key:
         return None
     record = repos.idempotency.get(scope, request_key)
-    if record is not None:
-        return record.result_ref or result_ref
-    return None
+    if record is None:
+        return None
+    if request_hash and record.request_hash != request_hash:
+        raise BusinessError(
+            ErrorCode.E_IDEMPOTENT, "相同请求键对应不同请求内容", "idempotency_key"
+        )
+    return record.result_ref or result_ref
 
 
 def remember_idempotent(

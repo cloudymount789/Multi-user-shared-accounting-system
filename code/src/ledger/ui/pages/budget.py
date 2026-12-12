@@ -151,7 +151,7 @@ class BudgetPage(Page):
         for direction in (Direction.EXPENSE, Direction.INCOME):
             try:
                 items = self.context.entry.suggest_categories(
-                    self.ledger_id, direction
+                    self.user_id, self.ledger_id, direction
                 )
             except BusinessError as exc:
                 self._set_error(exc.message)
