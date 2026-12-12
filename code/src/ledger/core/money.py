@@ -102,7 +102,9 @@ def _to_cents(text: str) -> int:
 def parse_money(text: object, field: str = "金额") -> Money:
     """解析金额文本为 Money，空值、非数字、越界均抛 E_VALIDATION。
 
-    为支持与 ``format_money`` 互逆，也接受带 ¥ 或千分位逗号的展示文本。
+    为便于界面回填，也接受带 ¥ 或千分位逗号的展示文本。解析范围与业务
+    一致，只接受 0.01 到 999999.99 元的正金额；``format_money`` 对负数
+    输出的负号文本不属于合法金额，会被拒绝，两者在负数上并不互逆。
     """
     if not isinstance(text, str):
         raise BusinessError(ErrorCode.E_VALIDATION, "金额必须是文本", field)

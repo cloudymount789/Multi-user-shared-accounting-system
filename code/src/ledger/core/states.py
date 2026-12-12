@@ -139,6 +139,19 @@ def _value(item: StrEnum | str) -> str:
     return item.value if isinstance(item, StrEnum) else item
 
 
+def _string_targets(status: str, action_value: str) -> set[str]:
+    """字符串状态可能同时属于多个业务对象，返回所有命中的目标状态。
+
+    例如 ``PENDING`` 同时是还款登记、更正申请和账主转让的初始状态，
+    ``WITHDRAW`` 在三张表里分别对应已撤回与已取消，仅凭字符串无法判定。
+    """
+    return {
+        table[(status, action_value)]
+        for table in _ALL_TABLES
+        if (status, action_value) in table
+    }
+
+
 def can_transition(status: StatusType | str, action: Action | str) -> bool:
     """判断当前状态是否允许执行指定动作。"""
     action_value = _value(action)
@@ -148,7 +161,14 @@ def can_transition(status: StatusType | str, action: Action | str) -> bool:
             raise BusinessError(ErrorCode.E_VALIDATION, f"未知状态：{status}", "status")
         return (_value(status), action_value) in table
     if isinstance(status, str):
-        return any((status, action_value) in table for table in _ALL_TABLES)
+        targets = _string_targets(status, action_value)
+        if len(targets) > 1:
+            raise BusinessError(
+                ErrorCode.E_VALIDATION,
+                f"状态 {status} 在不同业务对象上含义不同，请传入对应的状态枚举",
+                "status",
+            )
+        return bool(targets)
     raise BusinessError(ErrorCode.E_VALIDATION, f"未知状态：{status}", "status")
 
 
@@ -159,10 +179,16 @@ def _target_status(status: StatusType | str, action: Action | str) -> str:
         if table is None:
             raise BusinessError(ErrorCode.E_VALIDATION, f"未知状态：{status}", "status")
         return table[key]
-    for table in _ALL_TABLES:
-        if key in table:
-            return table[key]
-    raise BusinessError(ErrorCode.E_VALIDATION, f"未知状态：{status}", "status")
+    targets = _string_targets(key[0], key[1])
+    if len(targets) > 1:
+        raise BusinessError(
+            ErrorCode.E_VALIDATION,
+            f"状态 {key[0]} 在不同业务对象上含义不同，请传入对应的状态枚举",
+            "status",
+        )
+    if not targets:
+        raise BusinessError(ErrorCode.E_VALIDATION, f"未知状态：{status}", "status")
+    return targets.pop()
 
 
 def require_transition(
