@@ -369,7 +369,7 @@ def test_withdraw_and_reject_repayment(repos) -> None:
     ]
 
 
-def test_cancel_withdraws_pending_and_blocks_old_confirmation(repos) -> None:
+def test_cancel_blocked_by_pending_repayment(repos) -> None:
     ledger, users, members = _setup(repos)
     _add_trip(repos, ledger, users, members)
     service = SettlementService(repos)
@@ -381,17 +381,28 @@ def test_cancel_withdraws_pending_and_blocks_old_confirmation(repos) -> None:
         ErrorCode.E_FORBIDDEN, service.cancel, users[1].user_id,
         settlement.settlement_id, "越权", 3,
     )
+    error = h.expect_error(
+        ErrorCode.E_STATE, service.cancel, users[0].user_id,
+        settlement.settlement_id, "改期重算", 3,
+    )
+    assert "还款登记" in str(error)
+    stored = repos.settlements.repayment(repayment.repayment_id)
+    assert stored.status is RepaymentStatus.PENDING
+    assert repos.settlements.by_id(settlement.settlement_id).status is (
+        SettlementStatus.LOCKED
+    )
+
+    withdrawn = service.withdraw_repayment(
+        users[1].user_id, repayment.repayment_id, stored.version
+    )
+    assert withdrawn.status is RepaymentStatus.WITHDRAWN
     cancelled = service.cancel(users[0].user_id, settlement.settlement_id, "改期重算", 3)
     assert cancelled.status is SettlementStatus.CANCELLED
     assert cancelled.cancel_reason == "改期重算"
     assert cancelled.version == 4
-
-    stored = repos.settlements.repayment(repayment.repayment_id)
-    assert stored.status is RepaymentStatus.WITHDRAWN
-    assert "改期重算" in stored.reject_reason
     h.expect_error(
         ErrorCode.E_STATE, service.confirm_repayment, users[0].user_id,
-        repayment.repayment_id, stored.version,
+        repayment.repayment_id, withdrawn.version,
     )
 
     new_plan = service.create(users[0].user_id, ledger.ledger_id)

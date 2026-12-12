@@ -331,7 +331,7 @@ class SettlementService:
     ) -> Settlement:
         """取消草稿或已锁定方案（REQ-019）。
 
-        已有确认的还款时拒绝；所有待确认登记置为 WITHDRAWN 并写入取消原因，
+        已有确认的还款或待处理的还款登记时拒绝取消，由用户先撤回或拒绝；
         取消后这些旧登记不能再被确认。
         """
         settlement = self._load(settlement_id)
@@ -353,19 +353,19 @@ class SettlementService:
                 ErrorCode.E_STATE, "已有确认的还款，不能取消结算方案", "repayments"
             )
 
+        if any(
+            repayment.status is RepaymentStatus.PENDING
+            for repayment in settlement.repayments
+        ):
+            raise BusinessError(
+                ErrorCode.E_STATE,
+                "存在待处理的还款登记，请先撤回或拒绝后再取消结算方案",
+                "repayments",
+            )
+
         before_status = str(settlement.status)
         base_version = settlement.version
-        pending = [
-            repayment
-            for repayment in settlement.repayments
-            if repayment.status is RepaymentStatus.PENDING
-        ]
         with self.db.transaction():
-            for repayment in pending:
-                base = repayment.version
-                repayment.withdraw()
-                repayment.reject_reason = f"结算方案已取消：{reason.strip()}"
-                self.repos.settlements.update_repayment(repayment, base)
             settlement.cancel(reason)
             self.repos.settlements.update(settlement, base_version)
             write_log(
@@ -376,10 +376,7 @@ class SettlementService:
                 "SETTLEMENT",
                 settlement.settlement_id,
                 before={"status": before_status},
-                after={
-                    "status": str(settlement.status),
-                    "withdrawn_repayments": len(pending),
-                },
+                after={"status": str(settlement.status)},
                 reason=reason.strip(),
             )
         return settlement

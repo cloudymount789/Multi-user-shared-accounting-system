@@ -907,6 +907,8 @@ class ReviewService:
                         raise _lock_error("已锁定记录不能作废，请走关联调整")
                     payload, shares = {}, None
                 else:
+                    if transaction_is_locked(self.repos, transaction):
+                        raise _lock_error("已锁定记录不能直接更正，请走关联调整")
                     payload, shares = self._prepare_transaction_after(
                         transaction, after, action
                     )

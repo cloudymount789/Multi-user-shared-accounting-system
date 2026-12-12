@@ -39,6 +39,7 @@ from ledger.services.entry_service import (
     refundable_balances,
     replace_refund_allocations,
     request_digest,
+    transaction_is_locked,
     user_display_name,
 )
 from ledger.services.views import RefundRow
@@ -248,6 +249,12 @@ class RefundService:
                 actor_id, transaction.ledger_id, PermissionAction.RECORD
             )
             self._require_refundable_transaction(transaction)
+            if transaction_is_locked(self.repos, transaction):
+                raise BusinessError(
+                    ErrorCode.E_STATE,
+                    "原支出已被结算锁定，退款请走关联调整",
+                    "transaction_id",
+                )
             ledger = self.guard.ledger(transaction.ledger_id)
             if (
                 not ledger.is_personal()
