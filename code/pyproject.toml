@@ -23,7 +23,8 @@ ledger = ["infra/*.sql"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+# "." 让 tests 目录以命名空间包的形式可导入，`pytest` 与 `python -m pytest` 两种调用都能找到 tests.helpers
+pythonpath = ["src", "."]
 
 [tool.coverage.run]
 source = ["src/ledger"]
