@@ -7,3 +7,6 @@ report.md
 
 # 打包提交文件
 *.zip
+
+# 界面测试生成的截图，留在本地
+evidence/

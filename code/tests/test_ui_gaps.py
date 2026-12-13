@@ -124,8 +124,9 @@ def test_home_quick_entries_and_transfer_prompt(stage):
     assert [button.text() for button in page.accept_transfer_buttons] == ["接受"]
 
     EVIDENCE.mkdir(parents=True, exist_ok=True)
-    assert page.grab().save("..\\evidence\\ui-home.png")
-    target = EVIDENCE / "ui-home.png"
+    shot = EVIDENCE / "ui-home.png"
+    assert page.grab().save(str(shot))
+    target = shot
     assert target.exists()
     assert target.stat().st_size > 1000
 
